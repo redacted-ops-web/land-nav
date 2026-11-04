@@ -52,6 +52,10 @@
   td:last-child { text-align: right; }
   tr:first-child td { border-top: 0; }
   .hide { display: none; }
+  .man { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
+  .man .mt { flex: 1; min-width: 0; font-size: 15px; }
+  .man .ms { color: var(--muted); font-size: 12px; }
+  .man button { width: auto; padding: 9px 16px; font-size: 15px; flex: none; }
   .mgrs { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .02em; }
   input.mgrs { text-transform: uppercase; }
   .posbig { text-align: center; padding: 6px 0 2px; }
@@ -167,6 +171,12 @@
       <tr><td>Total intensity</td><td id="tF"></td></tr>
     </table>
     <p class="note">East declination: subtract it going true or grid to magnetic. West: add it. If your map prints a grid-magnetic angle, use that instead. Model valid 2025.0 to 2030.0; accuracy drops near the magnetic poles.</p>
+  </section>
+
+  <section id="manuals" class="card" aria-label="Manuals">
+    <label>Manuals (work offline)</label>
+    <div id="manList"></div>
+    <p class="note" id="manNote"></p>
   </section>
 </main>
 
@@ -855,6 +865,42 @@ var WMM_COEFS = [
   });
   if ($('mgrs').value && !($('lat').value && $('lon').value)) src = 'mgrs';
   if ($('lat').value && $('lon').value) calculate();
+
+  // ---- Manuals (bundled PDFs; the Android app opens them in the phone's PDF viewer) ----
+  var MANUALS = [
+    ['TC_3-25.26.pdf', 'TC 3-25.26 Map Reading and Land Navigation', '252 pages'],
+    ['FM_3-25.26.pdf', 'FM 3-25.26 Map Reading and Land Navigation (2001)', '245 pages'],
+    ['TC_3-21.76_Ranger_Handbook.pdf', 'TC 3-21.76 Ranger Handbook', '234 pages'],
+    ['FM_3-05.70_Survival.pdf', 'FM 3-05.70 Survival (2002)', '676 pages'],
+    ['TC_4-02.1_First_Aid.pdf', 'TC 4-02.1 First Aid (2018 copy)', '120 pages']
+  ];
+  (function () {
+    var host = window.LandNavApp;
+    var list = $('manList');
+    MANUALS.forEach(function (m) {
+      var row = document.createElement('div');
+      row.className = 'man';
+      var txt = document.createElement('div');
+      txt.className = 'mt';
+      txt.textContent = m[1];
+      var sm = document.createElement('div');
+      sm.className = 'ms';
+      sm.textContent = m[2];
+      txt.appendChild(sm);
+      row.appendChild(txt);
+      if (host && host.openManual) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = 'Open';
+        b.addEventListener('click', function () { host.openManual(m[0]); });
+        row.appendChild(b);
+      }
+      list.appendChild(row);
+    });
+    $('manNote').textContent = host && host.openManual
+      ? 'Opens in your phone\'s PDF viewer. US Army publications are public domain.'
+      : 'The manuals are bundled in the Android app (APK). This web page does not include them.';
+  })();
 
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     navigator.serviceWorker.register('sw.js').catch(function () {});

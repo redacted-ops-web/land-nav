@@ -3,20 +3,26 @@ package com.landnav.app
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
 import android.view.ViewGroup
 import android.webkit.GeolocationPermissions
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.widget.FrameLayout
+import android.widget.Toast
+import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
+import java.io.File
 
 class MainActivity : Activity() {
 
@@ -41,6 +47,8 @@ class MainActivity : Activity() {
         web.settings.setGeolocationEnabled(true)
         web.settings.allowFileAccess = false
         web.settings.allowContentAccess = false
+
+        web.addJavascriptInterface(Bridge(), "LandNavApp")
 
         web.webViewClient = object : WebViewClientCompat() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
@@ -81,6 +89,41 @@ class MainActivity : Activity() {
         }
 
         if (savedInstanceState != null) web.restoreState(savedInstanceState) else web.loadUrl(home)
+    }
+
+    /** Called from the page: copy a bundled manual out of the APK and open it in the phone's PDF viewer. */
+    inner class Bridge {
+        @JavascriptInterface
+        fun openManual(name: String) {
+            if (!Regex("[A-Za-z0-9_.\\-]+\\.pdf").matches(name)) return
+            Thread {
+                try {
+                    val dir = File(cacheDir, "manuals")
+                    dir.mkdirs()
+                    val out = File(dir, name)
+                    if (!out.exists() || out.length() == 0L) {
+                        assets.open("manuals/$name").use { input ->
+                            out.outputStream().use { output -> input.copyTo(output) }
+                        }
+                    }
+                    runOnUiThread {
+                        val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", out)
+                        val view = Intent(Intent.ACTION_VIEW)
+                            .setDataAndType(uri, "application/pdf")
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        try {
+                            startActivity(view)
+                        } catch (e: ActivityNotFoundException) {
+                            Toast.makeText(this@MainActivity, "No PDF viewer installed", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        Toast.makeText(this@MainActivity, "Could not open manual", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }.start()
+        }
     }
 
     private fun hasLocationPermission(): Boolean =

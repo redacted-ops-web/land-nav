@@ -44,6 +44,10 @@ android {
         jvmTarget = "17"
     }
 
+    androidResources {
+        noCompress += listOf("pdf")
+    }
+
     lint {
         checkReleaseBuilds = false
         abortOnError = false

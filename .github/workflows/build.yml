@@ -28,6 +28,8 @@ jobs:
         run: |
           mkdir -p app/src/main/assets
           cp index.html app/src/main/assets/index.html
+          mkdir -p app/src/main/assets/manuals
+          cp manuals/*.pdf app/src/main/assets/manuals/
 
       - name: Build release APK
         run: |
