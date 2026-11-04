@@ -1,0 +1,866 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Land Nav</title>
+<meta name="theme-color" content="#0f1419">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Land Nav">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root {
+    --bg: #0f1419; --panel: #18202a; --line: #2b3745; --text: #e8eef5; --muted: #93a1b1;
+    --accent: #5fb0ff; --warn: #ffb454; --bad: #ff6b6b; --good: #6fd39a;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #f3f5f8; --panel: #ffffff; --line: #d3dae3; --text: #121a23; --muted: #55657a;
+            --accent: #0a62c9; --warn: #9a5b00; --bad: #b3261e; --good: #17703f; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  body { padding: 16px; padding-top: max(16px, env(safe-area-inset-top)); padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+  main { max-width: 520px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0 0 2px; }
+  .sub { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 0 0 4px; text-transform: uppercase; letter-spacing: .04em; }
+  .row { display: flex; gap: 10px; margin-bottom: 12px; }
+  .row > div { flex: 1; min-width: 0; }
+  .pair { display: flex; gap: 6px; }
+  input, select, button {
+    font: inherit; font-size: 17px; color: var(--text); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; width: 100%;
+  }
+  select { width: 84px; flex: none; }
+  input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button { background: var(--accent); color: #fff; border: 0; font-weight: 600; cursor: pointer; }
+  button.secondary { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+  .msg { font-size: 13px; margin: 8px 0 0; min-height: 1em; }
+  .msg.warn { color: var(--warn); } .msg.bad { color: var(--bad); }
+  .big { text-align: center; padding: 10px 0 4px; }
+  .big .num { font-size: 54px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .big .dir { font-size: 15px; color: var(--muted); margin-top: 4px; }
+  .big .conv { margin-top: 10px; font-size: 16px; font-weight: 600; color: var(--good); }
+  .note { font-size: 12px; color: var(--muted); margin: 10px 0 0; line-height: 1.4; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  td { padding: 7px 2px; border-top: 1px solid var(--line); }
+  td:last-child { text-align: right; }
+  tr:first-child td { border-top: 0; }
+  .hide { display: none; }
+  .mgrs { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .02em; }
+  input.mgrs { text-transform: uppercase; }
+  .posbig { text-align: center; padding: 6px 0 2px; }
+  .posbig .m { font-size: 28px; font-weight: 700; line-height: 1.15; word-break: break-word; }
+  .posbig .s { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .sec { font-size: 15px; font-weight: 700; margin: 0 0 10px; }
+  .leg { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
+  .leg:first-of-type { border-top: 0; padding-top: 0; margin-top: 0; }
+  .legnum { font-size: 12px; color: var(--muted); margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+  .legnum button { width: auto; padding: 4px 10px; font-size: 13px; background: transparent; color: var(--bad); border: 1px solid var(--line); }
+  .sel { width: 100%; flex: 1; }
+  .res { font-size: 14px; margin-top: 6px; color: var(--muted); line-height: 1.4; }
+  .res b { color: var(--text); }
+  .three { display: flex; gap: 8px; }
+  .three > div { flex: 1; min-width: 0; }
+  .res-total { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+  code { background: var(--bg); padding: 1px 5px; border-radius: 5px; border: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Land Nav</h1>
+  <p class="sub">MGRS, dead reckoning and magnetic declination (WMM2025). Everything is calculated on this device.</p>
+
+  <section class="card" aria-label="Position">
+    <div class="row">
+      <div>
+        <label for="mgrs">MGRS grid</label>
+        <input id="mgrs" class="mgrs" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="14R PU 20903 49062">
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label for="lat">Latitude</label>
+        <div class="pair">
+          <input id="lat" inputmode="decimal" autocomplete="off" placeholder="30.27">
+          <select id="latH" aria-label="North or South"><option value="1">N</option><option value="-1">S</option></select>
+        </div>
+      </div>
+      <div>
+        <label for="lon">Longitude</label>
+        <div class="pair">
+          <input id="lon" inputmode="decimal" autocomplete="off" placeholder="97.74">
+          <select id="lonH" aria-label="East or West"><option value="1">E</option><option value="-1" selected>W</option></select>
+        </div>
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label for="alt">Altitude (m, optional)</label>
+        <input id="alt" inputmode="decimal" autocomplete="off" placeholder="0">
+      </div>
+      <div>
+        <label for="date">Date</label>
+        <input id="date" type="date">
+      </div>
+    </div>
+    <div class="row" style="margin-bottom:0">
+      <div><button id="gps" type="button">Get MGRS (GPS)</button></div>
+      <div><button id="calc" class="secondary" type="button">Calculate</button></div>
+    </div>
+    <p id="msg" class="msg" role="status"></p>
+    <p class="note">Type an MGRS grid or latitude and longitude, then tap Calculate. The GPS button uses the phone's GPS chip, which needs no cell signal.</p>
+  </section>
+
+  <section id="posOut" class="card hide" aria-label="Position result" aria-live="polite">
+    <div class="posbig">
+      <div class="m mgrs" id="pMgrs">--</div>
+      <div class="s" id="pLl"></div>
+      <div class="s" id="pUtm"></div>
+    </div>
+  </section>
+
+  <section id="out" class="card hide" aria-label="Declination" aria-live="polite">
+    <div class="big">
+      <div class="num" id="declBig">--</div>
+      <div class="dir" id="declWords"></div>
+      <div class="conv" id="declConv"></div>
+    </div>
+    <p class="note" id="lnNote"></p>
+    <p class="msg warn" id="warn"></p>
+  </section>
+
+  <section id="posOut2" class="card" aria-label="Dead reckoning">
+    <p class="sec">Dead reckoning</p>
+    <p class="note" style="margin-top:0">Starts from the position above. Each leg starts where the last one ended.</p>
+    <div class="row" style="margin-top:12px">
+      <div>
+        <label for="ppm">Paces per 100 m (optional)</label>
+        <input id="ppm" inputmode="decimal" autocomplete="off" placeholder="62">
+      </div>
+    </div>
+    <div id="legs"></div>
+    <div class="row" style="margin:12px 0 0">
+      <div><button id="addLeg" class="secondary" type="button">Add leg</button></div>
+      <div><button id="runDR" type="button">Compute route</button></div>
+    </div>
+    <p id="drMsg" class="msg" role="status"></p>
+    <div id="drOut"></div>
+  </section>
+
+  <section id="detail" class="card hide" aria-label="Details">
+    <table>
+      <tr><td>Declination</td><td id="tD"></td></tr>
+      <tr><td>Uncertainty (model)</td><td id="tU"></td></tr>
+      <tr><td>Change per year</td><td id="tC"></td></tr>
+      <tr><td>Grid convergence</td><td id="tG"></td></tr>
+      <tr><td>Inclination</td><td id="tI"></td></tr>
+      <tr><td>Horizontal intensity</td><td id="tH"></td></tr>
+      <tr><td>North component</td><td id="tX"></td></tr>
+      <tr><td>East component</td><td id="tY"></td></tr>
+      <tr><td>Vertical (down)</td><td id="tZ"></td></tr>
+      <tr><td>Total intensity</td><td id="tF"></td></tr>
+    </table>
+    <p class="note">East declination: subtract it going true or grid to magnetic. West: add it. If your map prints a grid-magnetic angle, use that instead. Model valid 2025.0 to 2030.0; accuracy drops near the magnetic poles.</p>
+  </section>
+</main>
+
+<script>
+// World Magnetic Model synthesis (spherical harmonics, degree/order 12).
+// coefs: array of [n, m, g, h, gdot, hdot]; epoch: model epoch (e.g. 2025.0)
+function wmmCompute(coefs, epoch, latDeg, lonDeg, altKm, decYear) {
+  var N = 12;
+  var A = 6378.137, F = 1 / 298.257223563, RE = 6371.2;
+  var E2 = F * (2 - F);
+  var rad = Math.PI / 180;
+
+  // Keep away from the exact poles (declination is undefined there).
+  var lat = Math.max(-89.9999, Math.min(89.9999, latDeg));
+  var phi = lat * rad, lam = lonDeg * rad;
+
+  // Geodetic -> geocentric spherical
+  var sinPhi = Math.sin(phi), cosPhi = Math.cos(phi);
+  var Nrad = A / Math.sqrt(1 - E2 * sinPhi * sinPhi);
+  var p = (Nrad + altKm) * cosPhi;
+  var z = (Nrad * (1 - E2) + altKm) * sinPhi;
+  var r = Math.sqrt(p * p + z * z);
+  var phiG = Math.asin(z / r); // geocentric latitude
+
+  // Schmidt semi-normalised associated Legendre functions and d/dtheta
+  var x = Math.sin(phiG), s = Math.cos(phiG); // x = cos(theta), s = sin(theta)
+  var size = (N + 1) * (N + 2) / 2;
+  var P = new Array(size).fill(0), dP = new Array(size).fill(0);
+  P[0] = 1; dP[0] = 0;
+  var n, m, idx, idx1, idx2;
+  for (n = 1; n <= N; n++) {
+    for (m = 0; m <= n; m++) {
+      idx = n * (n + 1) / 2 + m;
+      if (n === m) {
+        idx1 = (n - 1) * n / 2 + m - 1;
+        P[idx] = s * P[idx1];
+        dP[idx] = s * dP[idx1] + x * P[idx1];
+      } else if (n === 1 && m === 0) {
+        idx1 = (n - 1) * n / 2 + m;
+        P[idx] = x * P[idx1];
+        dP[idx] = x * dP[idx1] - s * P[idx1];
+      } else {
+        idx1 = (n - 1) * n / 2 + m;
+        if (m > n - 2) {
+          P[idx] = x * P[idx1];
+          dP[idx] = x * dP[idx1] - s * P[idx1];
+        } else {
+          idx2 = (n - 2) * (n - 1) / 2 + m;
+          var k = ((n - 1) * (n - 1) - m * m) / ((2 * n - 1) * (2 * n - 3));
+          P[idx] = x * P[idx1] - k * P[idx2];
+          dP[idx] = x * dP[idx1] - s * P[idx1] - k * dP[idx2];
+        }
+      }
+    }
+  }
+  // Schmidt quasi-normalisation factors
+  var sch = new Array(size).fill(0);
+  sch[0] = 1;
+  for (n = 1; n <= N; n++) {
+    idx = n * (n + 1) / 2;
+    idx1 = (n - 1) * n / 2;
+    sch[idx] = sch[idx1] * (2 * n - 1) / n;
+    for (m = 1; m <= n; m++) {
+      idx = n * (n + 1) / 2 + m;
+      idx1 = n * (n + 1) / 2 + m - 1;
+      sch[idx] = sch[idx1] * Math.sqrt(((n - m + 1) * (m === 1 ? 2 : 1)) / (n + m));
+    }
+  }
+
+  // Sum the series
+  var dt = decYear - epoch;
+  var ratio = RE / r;
+  var Xg = 0, Yg = 0, Zg = 0; // geocentric north, east, down
+  var cosPhiG = s;
+  for (var i = 0; i < coefs.length; i++) {
+    n = coefs[i][0]; m = coefs[i][1];
+    var g = coefs[i][2] + dt * coefs[i][4];
+    var h = coefs[i][3] + dt * coefs[i][5];
+    idx = n * (n + 1) / 2 + m;
+    var Pn = P[idx] * sch[idx];
+    var dPn = dP[idx] * sch[idx];
+    var rn = Math.pow(ratio, n + 2);
+    var cm = Math.cos(m * lam), sm = Math.sin(m * lam);
+    var gh = g * cm + h * sm;
+    Xg += rn * gh * dPn;
+    Yg += rn * m * (g * sm - h * cm) * Pn / cosPhiG;
+    Zg -= rn * (n + 1) * gh * Pn;
+  }
+
+  // Rotate geocentric -> geodetic
+  var psi = phiG - phi;
+  var X = Xg * Math.cos(psi) - Zg * Math.sin(psi);
+  var Y = Yg;
+  var Z = Xg * Math.sin(psi) + Zg * Math.cos(psi);
+
+  var H = Math.sqrt(X * X + Y * Y);
+  var Ftot = Math.sqrt(H * H + Z * Z);
+  return {
+    X: X, Y: Y, Z: Z, H: H, F: Ftot,
+    D: Math.atan2(Y, X) / rad,
+    I: Math.atan2(Z, H) / rad
+  };
+}
+
+// Decimal year from a JS Date (UTC).
+function decimalYear(d) {
+  var y = d.getUTCFullYear();
+  var start = Date.UTC(y, 0, 1), end = Date.UTC(y + 1, 0, 1);
+  return y + (d.getTime() - start) / (end - start);
+}
+
+// WMM2025 declination uncertainty (degrees) from the model's published error model.
+function wmmDeclUncertainty(H) {
+  return Math.sqrt(0.26 * 0.26 + Math.pow(5417 / H, 2));
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { wmmCompute: wmmCompute, decimalYear: decimalYear, wmmDeclUncertainty: wmmDeclUncertainty };
+}
+
+// UTM / MGRS conversion (WGS84, Kruger series) and grid dead reckoning.
+var GEO = (function () {
+  var A = 6378137, F = 1 / 298.257223563, K0 = 0.9996, E0 = 500000, N0S = 10000000;
+  var n = F / (2 - F), rad = Math.PI / 180;
+  var n2 = n * n, n3 = n2 * n, n4 = n3 * n, n5 = n4 * n, n6 = n5 * n;
+  var AA = A / (1 + n) * (1 + n2 / 4 + n4 / 64 + n6 / 256);
+  var alpha = [0,
+    n / 2 - 2 * n2 / 3 + 5 * n3 / 16 + 41 * n4 / 180 - 127 * n5 / 288 + 7891 * n6 / 37800,
+    13 * n2 / 48 - 3 * n3 / 5 + 557 * n4 / 1440 + 281 * n5 / 630 - 1983433 * n6 / 1935360,
+    61 * n3 / 240 - 103 * n4 / 140 + 15061 * n5 / 26880 + 167603 * n6 / 181440,
+    49561 * n4 / 161280 - 179 * n5 / 168 + 6601661 * n6 / 7257600,
+    34729 * n5 / 80640 - 3418889 * n6 / 1995840,
+    212378941 * n6 / 319334400];
+  var beta = [0,
+    n / 2 - 2 * n2 / 3 + 37 * n3 / 96 - n4 / 360 - 81 * n5 / 512 + 96199 * n6 / 604800,
+    n2 / 48 + n3 / 15 - 437 * n4 / 1440 + 46 * n5 / 105 - 1118711 * n6 / 3870720,
+    17 * n3 / 480 - 37 * n4 / 840 - 209 * n5 / 4480 + 5569 * n6 / 90720,
+    4397 * n4 / 161280 - 11 * n5 / 504 - 830251 * n6 / 7257600,
+    4583 * n5 / 161280 - 108847 * n6 / 3991680,
+    20648693 * n6 / 638668800];
+  var delta = [0,
+    2 * n - 2 * n2 / 3 - 2 * n3 + 116 * n4 / 45 + 26 * n5 / 45 - 2854 * n6 / 675,
+    7 * n2 / 3 - 8 * n3 / 5 - 227 * n4 / 45 + 2704 * n5 / 315 + 2323 * n6 / 945,
+    56 * n3 / 15 - 136 * n4 / 35 - 1262 * n5 / 105 + 73814 * n6 / 2835,
+    4279 * n4 / 630 - 332 * n5 / 35 - 399572 * n6 / 14175,
+    4174 * n5 / 315 - 144838 * n6 / 6237,
+    601676 * n6 / 22275];
+  var E2 = F * (2 - F), EP2 = E2 / (1 - E2);
+
+  var BANDS = 'CDEFGHJKLMNPQRSTUVWX';
+  var COLS = ['ABCDEFGH', 'JKLMNPQR', 'STUVWXYZ'];
+  var ROWS = 'ABCDEFGHJKLMNPQRSTUV';
+
+  function zoneFor(lat, lon) {
+    var z = Math.floor((lon + 180) / 6) + 1;
+    if (z > 60) z = 60;
+    if (z < 1) z = 1;
+    if (lat >= 56 && lat < 64 && lon >= 3 && lon < 12) z = 32;
+    if (lat >= 72 && lat < 84) {
+      if (lon >= 0 && lon < 9) z = 31;
+      else if (lon >= 9 && lon < 21) z = 33;
+      else if (lon >= 21 && lon < 33) z = 35;
+      else if (lon >= 33 && lon < 42) z = 37;
+    }
+    return z;
+  }
+  function bandFor(lat) {
+    if (lat >= 72) return 'X';
+    return BANDS.charAt(Math.max(0, Math.floor((lat + 80) / 8)));
+  }
+  function cmOf(zone) { return (zone - 1) * 6 - 180 + 3; }
+
+  // Geographic -> UTM in a given zone (zone defaults to the natural one)
+  function toUTM(lat, lon, zoneForce) {
+    var zone = zoneForce || zoneFor(lat, lon);
+    var lam = (lon - cmOf(zone)) * rad, phi = lat * rad;
+    var sp = Math.sin(phi);
+    var c = 2 * Math.sqrt(n) / (1 + n);
+    var t = Math.sinh(atanh(sp) - c * atanh(c * sp));
+    var xi1 = Math.atan2(t, Math.cos(lam));
+    var eta1 = asinh(Math.sin(lam) / Math.sqrt(t * t + Math.cos(lam) * Math.cos(lam)));
+    var xi = xi1, eta = eta1;
+    for (var j = 1; j <= 6; j++) {
+      xi += alpha[j] * Math.sin(2 * j * xi1) * Math.cosh(2 * j * eta1);
+      eta += alpha[j] * Math.cos(2 * j * xi1) * Math.sinh(2 * j * eta1);
+    }
+    var E = E0 + K0 * AA * eta;
+    var N = K0 * AA * xi;
+    var south = lat < 0;
+    if (south) N += N0S;
+    // grid convergence (true azimuth = grid azimuth + gamma) and point scale
+    var cp = Math.cos(phi);
+    var gamma = Math.atan(Math.tan(lam) * sp) / rad;
+    var k = K0 * (1 + Math.pow(lam * cp, 2) * (1 + EP2 * cp * cp) / 2);
+    return { zone: zone, south: south, E: E, N: N, gamma: gamma, k: k };
+  }
+
+  function fromUTM(zone, south, E, N) {
+    var xi = (N - (south ? N0S : 0)) / (K0 * AA);
+    var eta = (E - E0) / (K0 * AA);
+    var xi1 = xi, eta1 = eta;
+    for (var j = 1; j <= 6; j++) {
+      xi1 -= beta[j] * Math.sin(2 * j * xi) * Math.cosh(2 * j * eta);
+      eta1 -= beta[j] * Math.cos(2 * j * xi) * Math.sinh(2 * j * eta);
+    }
+    var chi = Math.asin(Math.sin(xi1) / Math.cosh(eta1));
+    var phi = chi;
+    for (j = 1; j <= 6; j++) phi += delta[j] * Math.sin(2 * j * chi);
+    var lam = Math.atan2(Math.sinh(eta1), Math.cos(xi1));
+    return { lat: phi / rad, lon: cmOf(zone) + lam / rad };
+  }
+
+  function atanh(x) { return 0.5 * Math.log((1 + x) / (1 - x)); }
+  function asinh(x) { return Math.log(x + Math.sqrt(x * x + 1)); }
+  function pad(v, w) { var s = String(v); while (s.length < w) s = '0' + s; return s; }
+
+  // lat/lon -> MGRS string parts. digits = per-axis digits (5 = 1 m).
+  function toMGRS(lat, lon, digits) {
+    if (digits == null) digits = 5;
+    if (lat < -80 || lat >= 84) return null; // polar areas use UPS, not supported
+    var u = toUTM(lat, lon);
+    var setIdx = (u.zone - 1) % 3;
+    var e100 = Math.floor(u.E / 100000), n100 = Math.floor(u.N / 100000);
+    var col = COLS[setIdx].charAt((e100 - 1 + 8) % 8);
+    var row = ROWS.charAt((n100 + (u.zone % 2 === 0 ? 5 : 0)) % 20);
+    var div = Math.pow(10, 5 - digits);
+    var ee = Math.floor((u.E - e100 * 100000) / div), nn = Math.floor((u.N - n100 * 100000) / div);
+    var band = bandFor(lat);
+    return {
+      zone: u.zone, band: band, sq: col + row,
+      e: digits ? pad(ee, digits) : '', n: digits ? pad(nn, digits) : '',
+      text: pad(u.zone, 2) + band + ' ' + col + row + (digits ? ' ' + pad(ee, digits) + ' ' + pad(nn, digits) : ''),
+      utm: u
+    };
+  }
+
+  function bandMinNorthing(zone, band) {
+    var south = BANDS.indexOf(band) * 8 - 80;
+    var cm = cmOf(zone), best = Infinity;
+    [cm - 3, cm, cm + 3].forEach(function (lo) {
+      var u = toUTM(south, lo, zone);
+      if (u.N < best) best = u.N;
+    });
+    return best - 1000;
+  }
+
+  // MGRS text -> {lat, lon, ...} or {error}
+  function parseMGRS(text) {
+    var s = String(text || '').toUpperCase().replace(/[\s\-.,]/g, '');
+    var m = /^(\d{1,2})([C-HJ-NP-X])([A-HJ-NP-Z])([A-HJ-NP-V])(\d*)$/.exec(s);
+    if (!m) return { error: 'Not a valid MGRS grid. Example: 14R PU 12345 67890' };
+    var zone = parseInt(m[1], 10), band = m[2], colL = m[3], rowL = m[4], d = m[5];
+    if (zone < 1 || zone > 60) return { error: 'Zone must be 1 to 60.' };
+    if (d.length % 2 !== 0 || d.length > 10) return { error: 'Use an even number of digits (2 to 10), half easting and half northing.' };
+    var colIdx = COLS[(zone - 1) % 3].indexOf(colL);
+    if (colIdx < 0) return { error: 'That 100 km column letter does not exist in zone ' + zone + '.' };
+    var half = d.length / 2;
+    var scale = Math.pow(10, 5 - half);
+    var ee = half ? parseInt(d.substr(0, half), 10) * scale : 0;
+    var nn = half ? parseInt(d.substr(half), 10) * scale : 0;
+    // use the center of the grid cell so the result is unbiased and re-encodes to the same grid
+    var cell = half ? scale / 2 : 50000;
+    ee += cell; nn += cell;
+    var E = (colIdx + 1) * 100000 + ee;
+    var rowIdx = ROWS.indexOf(rowL);
+    var n100 = ((rowIdx - (zone % 2 === 0 ? 5 : 0)) % 20 + 20) % 20;
+    var base = n100 * 100000 + nn;
+    var nmin = bandMinNorthing(zone, band);
+    var N = base + Math.ceil((nmin - base) / 2000000) * 2000000;
+    var south = BANDS.indexOf(band) < 10; // bands C..M are southern
+    var g = fromUTM(zone, south, E, N);
+    // sanity: the point must fall in the stated band
+    if (bandFor(g.lat) !== band) return { error: 'That grid square is not inside latitude band ' + band + '. Check the letters.' };
+    return { lat: g.lat, lon: g.lon, zone: zone, band: band, digits: half };
+  }
+
+  // Dead reckoning: exact ellipsoid "direct" problem (Vincenty). trueAz in degrees, groundDist in meters.
+  function project(lat, lon, trueAz, groundDist) {
+    var b = A * (1 - F);
+    var alpha1 = trueAz * rad, sinA1 = Math.sin(alpha1), cosA1 = Math.cos(alpha1);
+    var tanU1 = (1 - F) * Math.tan(lat * rad);
+    var cosU1 = 1 / Math.sqrt(1 + tanU1 * tanU1), sinU1 = tanU1 * cosU1;
+    var sigma1 = Math.atan2(tanU1, cosA1);
+    var sinAlpha = cosU1 * sinA1, cos2Alpha = 1 - sinAlpha * sinAlpha;
+    var uSq = cos2Alpha * (A * A - b * b) / (b * b);
+    var A1 = 1 + uSq / 16384 * (4096 + uSq * (-768 + uSq * (320 - 175 * uSq)));
+    var B1 = uSq / 1024 * (256 + uSq * (-128 + uSq * (74 - 47 * uSq)));
+    var sigma = groundDist / (b * A1), sigmaP, cos2SM, sinS, cosS, i = 0;
+    do {
+      cos2SM = Math.cos(2 * sigma1 + sigma);
+      sinS = Math.sin(sigma); cosS = Math.cos(sigma);
+      var dSigma = B1 * sinS * (cos2SM + B1 / 4 * (cosS * (-1 + 2 * cos2SM * cos2SM) -
+        B1 / 6 * cos2SM * (-3 + 4 * sinS * sinS) * (-3 + 4 * cos2SM * cos2SM)));
+      sigmaP = sigma;
+      sigma = groundDist / (b * A1) + dSigma;
+    } while (Math.abs(sigma - sigmaP) > 1e-12 && ++i < 100);
+    var tmp = sinU1 * sinS - cosU1 * cosS * cosA1;
+    var lat2 = Math.atan2(sinU1 * cosS + cosU1 * sinS * cosA1, (1 - F) * Math.sqrt(sinAlpha * sinAlpha + tmp * tmp));
+    var lam = Math.atan2(sinS * sinA1, cosU1 * cosS - sinU1 * sinS * cosA1);
+    var C = F / 16 * cos2Alpha * (4 + F * (4 - 3 * cos2Alpha));
+    var L = lam - (1 - C) * F * sinAlpha * (sigma + C * sinS * (cos2SM + C * cosS * (-1 + 2 * cos2SM * cos2SM)));
+    var lon2 = lon + L / rad;
+    lon2 = ((lon2 + 540) % 360) - 180;
+    return { lat: lat2 / rad, lon: lon2 };
+  }
+
+  return { toUTM: toUTM, fromUTM: fromUTM, toMGRS: toMGRS, parseMGRS: parseMGRS, project: project, zoneFor: zoneFor };
+})();
+
+if (typeof module !== 'undefined') module.exports = GEO;
+
+var WMM_EPOCH = 2025.0;
+var WMM_COEFS = [
+  [1, 0, -29351.8, 0.0, 12.0, 0.0],
+  [1, 1, -1410.8, 4545.4, 9.7, -21.5],
+  [2, 0, -2556.6, 0.0, -11.6, 0.0],
+  [2, 1, 2951.1, -3133.6, -5.2, -27.7],
+  [2, 2, 1649.3, -815.1, -8.0, -12.1],
+  [3, 0, 1361.0, 0.0, -1.3, 0.0],
+  [3, 1, -2404.1, -56.6, -4.2, 4.0],
+  [3, 2, 1243.8, 237.5, 0.4, -0.3],
+  [3, 3, 453.6, -549.5, -15.6, -4.1],
+  [4, 0, 895.0, 0.0, -1.6, 0.0],
+  [4, 1, 799.5, 278.6, -2.4, -1.1],
+  [4, 2, 55.7, -133.9, -6.0, 4.1],
+  [4, 3, -281.1, 212.0, 5.6, 1.6],
+  [4, 4, 12.1, -375.6, -7.0, -4.4],
+  [5, 0, -233.2, 0.0, 0.6, 0.0],
+  [5, 1, 368.9, 45.4, 1.4, -0.5],
+  [5, 2, 187.2, 220.2, 0.0, 2.2],
+  [5, 3, -138.7, -122.9, 0.6, 0.4],
+  [5, 4, -142.0, 43.0, 2.2, 1.7],
+  [5, 5, 20.9, 106.1, 0.9, 1.9],
+  [6, 0, 64.4, 0.0, -0.2, 0.0],
+  [6, 1, 63.8, -18.4, -0.4, 0.3],
+  [6, 2, 76.9, 16.8, 0.9, -1.6],
+  [6, 3, -115.7, 48.8, 1.2, -0.4],
+  [6, 4, -40.9, -59.8, -0.9, 0.9],
+  [6, 5, 14.9, 10.9, 0.3, 0.7],
+  [6, 6, -60.7, 72.7, 0.9, 0.9],
+  [7, 0, 79.5, 0.0, -0.0, 0.0],
+  [7, 1, -77.0, -48.9, -0.1, 0.6],
+  [7, 2, -8.8, -14.4, -0.1, 0.5],
+  [7, 3, 59.3, -1.0, 0.5, -0.8],
+  [7, 4, 15.8, 23.4, -0.1, 0.0],
+  [7, 5, 2.5, -7.4, -0.8, -1.0],
+  [7, 6, -11.1, -25.1, -0.8, 0.6],
+  [7, 7, 14.2, -2.3, 0.8, -0.2],
+  [8, 0, 23.2, 0.0, -0.1, 0.0],
+  [8, 1, 10.8, 7.1, 0.2, -0.2],
+  [8, 2, -17.5, -12.6, 0.0, 0.5],
+  [8, 3, 2.0, 11.4, 0.5, -0.4],
+  [8, 4, -21.7, -9.7, -0.1, 0.4],
+  [8, 5, 16.9, 12.7, 0.3, -0.5],
+  [8, 6, 15.0, 0.7, 0.2, -0.6],
+  [8, 7, -16.8, -5.2, -0.0, 0.3],
+  [8, 8, 0.9, 3.9, 0.2, 0.2],
+  [9, 0, 4.6, 0.0, -0.0, 0.0],
+  [9, 1, 7.8, -24.8, -0.1, -0.3],
+  [9, 2, 3.0, 12.2, 0.1, 0.3],
+  [9, 3, -0.2, 8.3, 0.3, -0.3],
+  [9, 4, -2.5, -3.3, -0.3, 0.3],
+  [9, 5, -13.1, -5.2, 0.0, 0.2],
+  [9, 6, 2.4, 7.2, 0.3, -0.1],
+  [9, 7, 8.6, -0.6, -0.1, -0.2],
+  [9, 8, -8.7, 0.8, 0.1, 0.4],
+  [9, 9, -12.9, 10.0, -0.1, 0.1],
+  [10, 0, -1.3, 0.0, 0.1, 0.0],
+  [10, 1, -6.4, 3.3, 0.0, 0.0],
+  [10, 2, 0.2, 0.0, 0.1, -0.0],
+  [10, 3, 2.0, 2.4, 0.1, -0.2],
+  [10, 4, -1.0, 5.3, -0.0, 0.1],
+  [10, 5, -0.6, -9.1, -0.3, -0.1],
+  [10, 6, -0.9, 0.4, 0.0, 0.1],
+  [10, 7, 1.5, -4.2, -0.1, 0.0],
+  [10, 8, 0.9, -3.8, -0.1, -0.1],
+  [10, 9, -2.7, 0.9, -0.0, 0.2],
+  [10, 10, -3.9, -9.1, -0.0, -0.0],
+  [11, 0, 2.9, 0.0, 0.0, 0.0],
+  [11, 1, -1.5, 0.0, -0.0, -0.0],
+  [11, 2, -2.5, 2.9, 0.0, 0.1],
+  [11, 3, 2.4, -0.6, 0.0, -0.0],
+  [11, 4, -0.6, 0.2, 0.0, 0.1],
+  [11, 5, -0.1, 0.5, -0.1, -0.0],
+  [11, 6, -0.6, -0.3, 0.0, -0.0],
+  [11, 7, -0.1, -1.2, -0.0, 0.1],
+  [11, 8, 1.1, -1.7, -0.1, -0.0],
+  [11, 9, -1.0, -2.9, -0.1, 0.0],
+  [11, 10, -0.2, -1.8, -0.1, 0.0],
+  [11, 11, 2.6, -2.3, -0.1, 0.0],
+  [12, 0, -2.0, 0.0, 0.0, 0.0],
+  [12, 1, -0.2, -1.3, 0.0, -0.0],
+  [12, 2, 0.3, 0.7, -0.0, 0.0],
+  [12, 3, 1.2, 1.0, -0.0, -0.1],
+  [12, 4, -1.3, -1.4, -0.0, 0.1],
+  [12, 5, 0.6, -0.0, -0.0, -0.0],
+  [12, 6, 0.6, 0.6, 0.1, -0.0],
+  [12, 7, 0.5, -0.1, -0.0, -0.0],
+  [12, 8, -0.1, 0.8, 0.0, 0.0],
+  [12, 9, -0.4, 0.1, 0.0, -0.0],
+  [12, 10, -0.2, -1.0, -0.1, -0.0],
+  [12, 11, -1.3, 0.1, -0.0, 0.0],
+  [12, 12, -0.7, 0.2, -0.1, -0.1]
+];
+
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var KEY = 'landnav.v1';
+  var src = 'll'; // which input the user touched last: 'mgrs' or 'll'
+  var pos = null;  // current position {lat, lon}
+
+  function num(v) {
+    v = String(v == null ? '' : v).trim().replace(',', '.');
+    if (v === '') return NaN;
+    return Number(v);
+  }
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  function todayLocal() {
+    var d = new Date();
+    return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
+  }
+  function fmtDeg(d) { return Math.abs(d).toFixed(2) + '°'; }
+  function fmtDM(d) {
+    var a = Math.abs(d), deg = Math.floor(a), min = Math.round((a - deg) * 60);
+    if (min === 60) { deg += 1; min = 0; }
+    return deg + '° ' + two(min) + "'";
+  }
+  function side(d) { return d >= 0 ? 'E' : 'W'; }
+  function norm360(a) { return ((a % 360) + 360) % 360; }
+  function setMsg(text, cls) { var m = $('msg'); m.textContent = text || ''; m.className = 'msg' + (cls ? ' ' + cls : ''); }
+  function setDrMsg(text, cls) { var m = $('drMsg'); m.textContent = text || ''; m.className = 'msg' + (cls ? ' ' + cls : ''); }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function bear3(a) { var s = String(Math.round(a) % 360); while (s.length < 3) s = '0' + s; return s; }
+
+  // ---------- persistence (best effort) ----------
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({
+        mgrs: $('mgrs').value, lat: $('lat').value, latH: $('latH').value, lon: $('lon').value, lonH: $('lonH').value,
+        alt: $('alt').value, ppm: $('ppm').value, legs: readLegs()
+      }));
+    } catch (e) {}
+  }
+  function load() {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+    if (s) {
+      $('mgrs').value = s.mgrs || '';
+      $('lat').value = s.lat || ''; $('latH').value = s.latH || '1';
+      $('lon').value = s.lon || ''; $('lonH').value = s.lonH || '-1';
+      $('alt').value = s.alt || ''; $('ppm').value = s.ppm || '';
+      (s.legs && s.legs.length ? s.legs : [{}]).forEach(addLeg);
+    } else {
+      addLeg({});
+    }
+  }
+
+  // ---------- position ----------
+  function setLatLon(la, lo) {
+    $('lat').value = Math.abs(la).toFixed(6); $('latH').value = la >= 0 ? '1' : '-1';
+    $('lon').value = Math.abs(lo).toFixed(6); $('lonH').value = lo >= 0 ? '1' : '-1';
+  }
+
+  // Reads the inputs into pos. Returns an error string or ''.
+  function readPosition() {
+    if (src === 'mgrs' && $('mgrs').value.trim() !== '') {
+      var r = GEO.parseMGRS($('mgrs').value);
+      if (r.error) return r.error;
+      setLatLon(r.lat, r.lon);
+    }
+    var lat = num($('lat').value), lon = num($('lon').value);
+    if (isNaN(lat) || isNaN(lon)) return 'Enter an MGRS grid, or latitude and longitude as decimal degrees.';
+    if (lat < 0 || lat > 90 || lon < 0 || lon > 180) {
+      return 'Latitude is 0 to 90 and longitude is 0 to 180. Use the N/S and E/W boxes for direction.';
+    }
+    pos = { lat: lat * Number($('latH').value), lon: lon * Number($('lonH').value) };
+    return '';
+  }
+
+  function declAt(lat, lon, alt, t) {
+    var r = wmmCompute(WMM_COEFS, WMM_EPOCH, lat, lon, alt / 1000, t);
+    return r;
+  }
+  function dateInfo() {
+    var dv = $('date').value;
+    if (!dv) return null;
+    var p = dv.split('-');
+    var when = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2], 12, 0, 0));
+    return { text: dv, t: decimalYear(when) };
+  }
+  function altMeters() { var a = num($('alt').value); return isNaN(a) ? 0 : a; }
+
+  function calculate() {
+    setMsg('');
+    var err = readPosition();
+    if (err) { setMsg(err, 'bad'); return; }
+    var alt = altMeters();
+    if (alt < -1000 || alt > 850000) { setMsg('Altitude looks wrong. Use meters (leave blank for sea level).', 'bad'); return; }
+    var di = dateInfo();
+    if (!di) { setMsg('Pick a date.', 'bad'); return; }
+
+    // position output
+    var m = GEO.toMGRS(pos.lat, pos.lon, 5);
+    if (m) {
+      if (src !== 'mgrs') $('mgrs').value = m.text;
+      $('pMgrs').textContent = m.text;
+      $('pUtm').textContent = 'UTM ' + m.utm.zone + (m.utm.south ? ' S' : ' N') + '  E ' + m.utm.E.toFixed(0) + '  N ' + m.utm.N.toFixed(0);
+    } else {
+      $('pMgrs').textContent = 'No MGRS (polar)';
+      $('pUtm').textContent = 'MGRS covers 80°S to 84°N. Use lat/lon here.';
+    }
+    $('pLl').textContent = Math.abs(pos.lat).toFixed(5) + '° ' + (pos.lat >= 0 ? 'N' : 'S') + '   ' +
+      Math.abs(pos.lon).toFixed(5) + '° ' + (pos.lon >= 0 ? 'E' : 'W');
+    $('posOut').classList.remove('hide');
+
+    // declination
+    var t = di.t;
+    var r = declAt(pos.lat, pos.lon, alt, t);
+    var r1 = declAt(pos.lat, pos.lon, alt, t - 0.5);
+    var r2 = declAt(pos.lat, pos.lon, alt, t + 0.5);
+    var rate = ((r2.D - r1.D + 540) % 360) - 180;
+    var unc = wmmDeclUncertainty(r.H);
+    var D = r.D;
+    $('declBig').textContent = fmtDeg(D) + ' ' + side(D);
+    $('declWords').textContent = 'Magnetic north is ' + fmtDM(D) + ' ' + (D >= 0 ? 'east' : 'west') + ' of true north';
+    $('declConv').textContent = (D >= 0 ? 'Subtract ' : 'Add ') + fmtDeg(D) + ' going true to magnetic';
+    $('lnNote').textContent = 'Write on page LN-4:  ' + Math.abs(D).toFixed(1) + '° ' + side(D) + '   checked ' + di.text;
+
+    var warns = [];
+    if (t < WMM_EPOCH || t > WMM_EPOCH + 5) warns.push('Date is outside the model’s 2025 to 2030 range, so this is an estimate.');
+    if (r.H < 2000) warns.push('Blackout zone: the compass is unreliable here and declination is not trustworthy.');
+    else if (r.H < 6000) warns.push('Caution zone: horizontal field is weak, so declination is less accurate here.');
+    if (Math.abs(pos.lat) > 89.9) warns.push('Very near a geographic pole, so declination changes extremely fast.');
+    $('warn').textContent = warns.join(' ');
+
+    var u = GEO.toUTM(pos.lat, pos.lon);
+    $('tD').textContent = fmtDeg(D) + ' ' + side(D) + '  (' + fmtDM(D) + ')';
+    $('tU').textContent = '± ' + unc.toFixed(2) + '°';
+    $('tC').textContent = (rate >= 0 ? '+' : '-') + Math.abs(rate).toFixed(2) + '°/yr (' + (rate >= 0 ? 'toward east' : 'toward west') + ')';
+    $('tG').textContent = fmtDeg(u.gamma) + ' ' + side(u.gamma) + ' (grid north is ' + (u.gamma >= 0 ? 'west' : 'east') + ' of true)';
+    $('tI').textContent = r.I.toFixed(2) + '°';
+    $('tH').textContent = r.H.toFixed(0) + ' nT';
+    $('tX').textContent = r.X.toFixed(0) + ' nT';
+    $('tY').textContent = r.Y.toFixed(0) + ' nT';
+    $('tZ').textContent = r.Z.toFixed(0) + ' nT';
+    $('tF').textContent = r.F.toFixed(0) + ' nT';
+    $('out').classList.remove('hide');
+    $('detail').classList.remove('hide');
+    save();
+    return true;
+  }
+
+  // ---------- GPS ----------
+  function useGps() {
+    if (!('geolocation' in navigator)) { setMsg('GPS is not available here. Type your MGRS or latitude and longitude.', 'warn'); return; }
+    setMsg('Getting a GPS fix...');
+    navigator.geolocation.getCurrentPosition(function (p) {
+      setLatLon(p.coords.latitude, p.coords.longitude);
+      if (p.coords.altitude != null && !isNaN(p.coords.altitude)) $('alt').value = Math.round(p.coords.altitude);
+      src = 'll';
+      calculate();
+      if (p.coords.accuracy != null) setMsg('GPS fix, accuracy about ' + Math.round(p.coords.accuracy) + ' m.');
+    }, function (err) {
+      var why = err && err.code === 1 ? 'Location permission was denied.' : 'Could not get a GPS fix. Try again with a clear view of the sky.';
+      setMsg(why + ' You can type your MGRS or latitude and longitude instead. (GPS only works when the page is opened from its secure web address or installed.)', 'warn');
+    }, { enableHighAccuracy: true, timeout: 30000, maximumAge: 10000 });
+  }
+
+  // ---------- dead reckoning ----------
+  function legHtml(i, d) {
+    d = d || {};
+    function opt(v, label, cur) { return '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + label + '</option>'; }
+    return '<div class="leg" data-i="' + i + '">' +
+      '<div class="legnum"><span class="lt">Leg ' + (i + 1) + '</span><button type="button" class="rm">Remove</button></div>' +
+      '<div class="three">' +
+      '<div><label>Bearing</label><input class="lb" inputmode="decimal" autocomplete="off" placeholder="090" value="' + esc(d.b || '') + '"></div>' +
+      '<div><label>Type</label><select class="lty sel">' + opt('m', 'Magnetic', d.ty || 'm') + opt('t', 'True', d.ty) + opt('g', 'Grid', d.ty) + '</select></div>' +
+      '</div>' +
+      '<div class="three" style="margin-top:8px">' +
+      '<div><label>Distance</label><input class="ld" inputmode="decimal" autocomplete="off" placeholder="500" value="' + esc(d.d || '') + '"></div>' +
+      '<div><label>Unit</label><select class="lu sel">' + opt('m', 'meters', d.u || 'm') + opt('km', 'km', d.u) + opt('p', 'paces', d.u) + opt('yd', 'yards', d.u) + opt('mi', 'miles', d.u) + '</select></div>' +
+      '</div></div>';
+  }
+  function legEls() { return Array.prototype.slice.call($('legs').querySelectorAll('.leg')); }
+  function readLegs() {
+    return legEls().map(function (el) {
+      return { b: el.querySelector('.lb').value, ty: el.querySelector('.lty').value,
+               d: el.querySelector('.ld').value, u: el.querySelector('.lu').value };
+    });
+  }
+  function renumber() {
+    legEls().forEach(function (el, i) { el.setAttribute('data-i', i); el.querySelector('.lt').textContent = 'Leg ' + (i + 1); });
+  }
+  function addLeg(d) {
+    var div = document.createElement('div');
+    div.innerHTML = legHtml(legEls().length, d && d.b !== undefined ? d : {});
+    $('legs').appendChild(div.firstChild);
+  }
+
+  function toMeters(v, unit, ppm) {
+    if (unit === 'm') return v;
+    if (unit === 'km') return v * 1000;
+    if (unit === 'yd') return v * 0.9144;
+    if (unit === 'mi') return v * 1609.344;
+    if (unit === 'p') return ppm > 0 ? v * 100 / ppm : NaN;
+    return NaN;
+  }
+
+  function runDR() {
+    setDrMsg('');
+    $('drOut').innerHTML = '';
+    var err = readPosition();
+    if (err) { setDrMsg('Set a start position first. ' + err, 'bad'); return; }
+    var di = dateInfo();
+    if (!di) { setDrMsg('Pick a date (used for declination).', 'bad'); return; }
+    var ppm = num($('ppm').value);
+    var alt = altMeters();
+    var legs = readLegs();
+    var cur = { lat: pos.lat, lon: pos.lon };
+    var startM = GEO.toMGRS(cur.lat, cur.lon, 5);
+    var html = '<div class="res"><b>Start</b> <span class="mgrs">' + esc(startM ? startM.text : '') + '</span></div>';
+    var total = 0, used = 0;
+    for (var i = 0; i < legs.length; i++) {
+      var L = legs[i];
+      var hasB = String(L.b).trim() !== '', hasD = String(L.d).trim() !== '';
+      if (!hasB && !hasD) continue;
+      var b = num(L.b), d = num(L.d);
+      if (isNaN(b) || b < 0 || b > 360) { setDrMsg('Leg ' + (i + 1) + ': bearing must be 0 to 360 degrees.', 'bad'); return; }
+      if (isNaN(d) || d < 0) { setDrMsg('Leg ' + (i + 1) + ': enter a distance.', 'bad'); return; }
+      var meters = toMeters(d, L.u, ppm);
+      if (isNaN(meters)) { setDrMsg('Leg ' + (i + 1) + ': enter your paces per 100 m to use paces.', 'bad'); return; }
+      var dec = declAt(cur.lat, cur.lon, alt, di.t).D;
+      var gam = GEO.toUTM(cur.lat, cur.lon).gamma;
+      var trueAz;
+      if (L.ty === 'm') trueAz = b + dec;
+      else if (L.ty === 'g') trueAz = b + gam;
+      else trueAz = b;
+      trueAz = norm360(trueAz);
+      var next = GEO.project(cur.lat, cur.lon, trueAz, meters);
+      var nm = GEO.toMGRS(next.lat, next.lon, 5);
+      var backMag = norm360(trueAz + 180 - dec);
+      html += '<div class="res"><b>Leg ' + (i + 1) + '</b>  ' + bear3(b) + '° ' +
+        (L.ty === 'm' ? 'mag' : L.ty === 'g' ? 'grid' : 'true') + ', ' + Math.round(meters) + ' m' +
+        '<br>End <span class="mgrs"><b>' + esc(nm ? nm.text : 'outside MGRS') + '</b></span>' +
+        '<br>Magnetic bearing ' + bear3(norm360(trueAz - dec)) + '°, grid ' + bear3(norm360(trueAz - gam)) + '°, back azimuth (mag) ' + bear3(backMag) + '°</div>';
+      total += meters; used++;
+      cur = next;
+    }
+    if (!used) { setDrMsg('Enter at least one leg (bearing and distance).', 'warn'); return; }
+    var endM = GEO.toMGRS(cur.lat, cur.lon, 5);
+    html += '<div class="res res-total"><b>Final position</b><br><span class="mgrs" style="font-size:20px;color:var(--text)"><b>' +
+      esc(endM ? endM.text : '') + '</b></span><br>' + Math.round(total) + ' m total (' + (total / 1000).toFixed(2) + ' km)</div>' +
+      '<div class="row" style="margin:12px 0 0"><div><button id="useEnd" class="secondary" type="button">Use final position as start</button></div></div>';
+    $('drOut').innerHTML = html;
+    $('useEnd').addEventListener('click', function () {
+      setLatLon(cur.lat, cur.lon);
+      src = 'll';
+      $('mgrs').value = '';
+      calculate();
+      $('drOut').innerHTML = '';
+      setDrMsg('Start position updated to the final position.');
+    });
+    save();
+  }
+
+  // ---------- wiring ----------
+  $('date').value = todayLocal();
+  load();
+  $('calc').addEventListener('click', calculate);
+  $('gps').addEventListener('click', useGps);
+  $('runDR').addEventListener('click', runDR);
+  $('addLeg').addEventListener('click', function () { addLeg({}); save(); });
+  $('legs').addEventListener('click', function (e) {
+    if (e.target && e.target.classList.contains('rm')) {
+      var leg = e.target.closest('.leg');
+      if (legEls().length > 1) { leg.parentNode.removeChild(leg); renumber(); save(); }
+      else { leg.querySelector('.lb').value = ''; leg.querySelector('.ld').value = ''; }
+    }
+  });
+  $('legs').addEventListener('change', save);
+  $('mgrs').addEventListener('input', function () { src = 'mgrs'; });
+  ['lat', 'lon'].forEach(function (id) { $(id).addEventListener('input', function () { src = 'll'; }); });
+  ['latH', 'lonH'].forEach(function (id) { $(id).addEventListener('change', function () { src = 'll'; }); });
+  ['mgrs', 'lat', 'lon', 'alt'].forEach(function (id) {
+    $(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') calculate(); });
+  });
+  if ($('mgrs').value && !($('lat').value && $('lon').value)) src = 'mgrs';
+  if ($('lat').value && $('lon').value) calculate();
+
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  }
+})();
+
+</script>
+</body>
+</html>
