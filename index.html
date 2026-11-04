@@ -706,7 +706,7 @@ var WMM_COEFS = [
     $('tD').textContent = fmtDeg(D) + ' ' + side(D) + '  (' + fmtDM(D) + ')';
     $('tU').textContent = '± ' + unc.toFixed(2) + '°';
     $('tC').textContent = (rate >= 0 ? '+' : '-') + Math.abs(rate).toFixed(2) + '°/yr (' + (rate >= 0 ? 'toward east' : 'toward west') + ')';
-    $('tG').textContent = fmtDeg(u.gamma) + ' ' + side(u.gamma) + ' (grid north is ' + (u.gamma >= 0 ? 'west' : 'east') + ' of true)';
+    $('tG').textContent = fmtDeg(u.gamma) + ' ' + side(u.gamma) + ' (grid north is ' + (u.gamma >= 0 ? 'east' : 'west') + ' of true)';
     $('tI').textContent = r.I.toFixed(2) + '°';
     $('tH').textContent = r.H.toFixed(0) + ' nT';
     $('tX').textContent = r.X.toFixed(0) + ' nT';
