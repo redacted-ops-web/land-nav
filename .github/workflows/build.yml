@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   build:
@@ -56,3 +57,22 @@ jobs:
         with:
           name: LandNav-apk
           path: LandNav.apk
+          retention-days: 1
+
+      - name: Remove releases from older builds
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/${{ github.repository }}/releases?per_page=100" --jq '.[].tag_name | select(test("^build-[0-9]+$")) | select((capture("(?<n>[0-9]+)$").n | tonumber) < ${{ github.run_number }})' > old-releases.txt
+          while read -r tag; do gh release delete "$tag" --yes --repo "${{ github.repository }}" < /dev/null; done < old-releases.txt
+
+      - name: Remove artifacts from older builds
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/${{ github.repository }}/actions/artifacts?per_page=100" --jq '.artifacts[] | select(.workflow_run.id < ${{ github.run_id }}) | .id' > old-artifacts.txt
+          while read -r id; do gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/$id" < /dev/null; done < old-artifacts.txt
